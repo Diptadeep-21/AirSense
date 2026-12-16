@@ -1,5 +1,18 @@
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+function resolveApiBase(): string {
+  const envUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname;
+    if (
+      host.endsWith("onrender.com") &&
+      (envUrl.includes("localhost") || envUrl.includes("airsense-backend.onrender.com"))
+    ) {
+      return "https://airsense-backend-qogj.onrender.com/api/v1";
+    }
+  }
+  return envUrl;
+}
+
+export const API_BASE = resolveApiBase();
 
 export async function apiFetch<T>(
   path: string,
@@ -16,7 +29,8 @@ export async function apiFetch<T>(
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const base = resolveApiBase();
+  const res = await fetch(`${base}${path}`, {
     ...options,
     headers,
     cache: "no-store",
@@ -30,5 +44,5 @@ export async function apiFetch<T>(
 }
 
 export function getExportUrl(path: string): string {
-  return `${API_BASE}${path}`;
+  return `${resolveApiBase()}${path}`;
 }
