@@ -152,6 +152,9 @@ def _square_wkt(lat: float, lng: float, half_deg: float = 0.022) -> str:
 def seed_all() -> None:
     configure_logging()
     logger.info("seed_starting")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS postgis;"))
+        conn.execute(text('CREATE EXTENSION IF NOT EXISTS "uuid-ossp";'))
     Base.metadata.create_all(bind=engine)
 
     with engine.begin() as conn:
