@@ -26,9 +26,21 @@ interface AirSenseMapProps {
   onSelectWard: (wardId: string) => void;
 }
 
-const BASEMAP_TILES = {
-  light: "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
-  dark: "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+const OSM_TILES = ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"];
+
+const RASTER_PAINT = {
+  light: {
+    "raster-saturation": -0.78,
+    "raster-contrast": -0.12,
+    "raster-brightness-min": 0.08,
+    "raster-brightness-max": 1.0,
+  },
+  dark: {
+    "raster-saturation": -0.88,
+    "raster-contrast": 0.15,
+    "raster-brightness-min": 0.0,
+    "raster-brightness-max": 0.32,
+  },
 };
 
 export function AirSenseMap({
@@ -50,6 +62,7 @@ export function AirSenseMap({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const isDark = document.documentElement.classList.contains("dark");
+    const paint = isDark ? RASTER_PAINT.dark : RASTER_PAINT.light;
 
     const map = new maplibregl.Map({
       container: containerRef.current,
@@ -58,12 +71,12 @@ export function AirSenseMap({
         sources: {
           basemap: {
             type: "raster",
-            tiles: [isDark ? BASEMAP_TILES.dark : BASEMAP_TILES.light],
+            tiles: OSM_TILES,
             tileSize: 256,
-            attribution: "© OpenStreetMap · © CARTO",
+            attribution: "© OpenStreetMap contributors",
           },
         },
-        layers: [{ id: "basemap-tiles", type: "raster", source: "basemap" }],
+        layers: [{ id: "basemap-tiles", type: "raster", source: "basemap", paint }],
       },
       center: [centerLng, centerLat],
       zoom: 11.2,
@@ -74,9 +87,9 @@ export function AirSenseMap({
 
     const observer = new MutationObserver(() => {
       const darkNow = document.documentElement.classList.contains("dark");
-      const src = map.getSource("basemap") as maplibregl.RasterTileSource | undefined;
-      if (src && typeof src.setTiles === "function") {
-        src.setTiles([darkNow ? BASEMAP_TILES.dark : BASEMAP_TILES.light]);
+      const p = darkNow ? RASTER_PAINT.dark : RASTER_PAINT.light;
+      if (map.getLayer("basemap-tiles")) {
+        Object.entries(p).forEach(([k, v]) => map.setPaintProperty("basemap-tiles", k, v));
       }
     });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
