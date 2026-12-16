@@ -60,9 +60,17 @@ export default function HomePage() {
   });
 
   useEffect(() => {
-    apiFetch<CitySummary[]>("/cities")
-      .then(setCities)
-      .catch((e) => setError(e.message));
+    const loadCities = () => {
+      apiFetch<CitySummary[]>("/cities")
+        .then((data) => {
+          setCities(data);
+          setError(null);
+        })
+        .catch((e) => setError(e.message));
+    };
+    loadCities();
+    window.addEventListener("airsense:backend-awake", loadCities);
+    return () => window.removeEventListener("airsense:backend-awake", loadCities);
   }, []);
 
   useEffect(() => {

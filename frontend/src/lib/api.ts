@@ -1,4 +1,4 @@
-function resolveApiBase(): string {
+export function resolveApiBase(): string {
   const envUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
@@ -30,17 +30,35 @@ export async function apiFetch<T>(
   }
 
   const base = resolveApiBase();
-  const res = await fetch(`${base}${path}`, {
-    ...options,
-    headers,
-    cache: "no-store",
-  });
+  let lastError: Error | null = null;
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(errText || `Request failed (${res.status})`);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await fetch(`${base}${path}`, {
+        ...options,
+        headers,
+        cache: "no-store",
+      });
+
+      if (res.status === 502 || res.status === 503 || res.status === 504) {
+        await new Promise((r) => setTimeout(r, 3000));
+        continue;
+      }
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(errText || `Request failed (${res.status})`);
+      }
+      return (await res.json()) as T;
+    } catch (err: any) {
+      lastError = err;
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, 2500));
+        continue;
+      }
+    }
   }
-  return res.json() as Promise<T>;
+  throw lastError || new Error("Backend request failed");
 }
 
 export function getExportUrl(path: string): string {

@@ -1,6 +1,8 @@
+import asyncio
 import time
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -14,9 +16,18 @@ settings = get_settings()
 configure_logging()
 
 
+async def _wake_companion_services() -> None:
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            await client.get("https://aerovariance-api.onrender.com/")
+    except Exception:
+        pass
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     refresh_all_cities_on_startup()
+    asyncio.create_task(_wake_companion_services())
     yield
 
 

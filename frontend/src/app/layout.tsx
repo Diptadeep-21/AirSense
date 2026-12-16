@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { Navbar } from "@/components/layout/Navbar";
+import { BackendWakeup } from "@/components/layout/BackendWakeup";
 
 export const metadata: Metadata = {
   title: "AirSense India — Urban Air Quality Intelligence",
@@ -18,6 +19,7 @@ export default function RootLayout({
     <html lang="en">
       <body className="min-h-screen flex flex-col">
         <AuthProvider>
+          <BackendWakeup />
           <Navbar />
           <main className="flex-1">{children}</main>
         </AuthProvider>
