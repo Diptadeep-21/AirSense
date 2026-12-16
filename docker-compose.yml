@@ -39,7 +39,7 @@ services:
       DATABASE_URL: postgresql+psycopg://airsense:airsense@postgres:5432/airsense
       SYNC_DATABASE_URL: postgresql+psycopg://airsense:airsense@postgres:5432/airsense
       REDIS_URL: redis://redis:6379/0
-      AIR_DEMO_MODE: ${AIR_DEMO_MODE:-true}
+      AIR_DEMO_MODE: ${AIR_DEMO_MODE:-false}
     ports:
       - "8000:8000"
     depends_on:
@@ -63,7 +63,7 @@ services:
       DATABASE_URL: postgresql+psycopg://airsense:airsense@postgres:5432/airsense
       SYNC_DATABASE_URL: postgresql+psycopg://airsense:airsense@postgres:5432/airsense
       REDIS_URL: redis://redis:6379/0
-      AIR_DEMO_MODE: ${AIR_DEMO_MODE:-true}
+      AIR_DEMO_MODE: ${AIR_DEMO_MODE:-false}
     depends_on:
       postgres:
         condition: service_healthy

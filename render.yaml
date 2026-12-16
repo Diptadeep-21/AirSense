@@ -9,7 +9,7 @@ services:
       - key: AIR_ENV
         value: production
       - key: AIR_DEMO_MODE
-        value: "true"
+        value: "false"
       - key: AIR_SECRET_KEY
         generateValue: true
       - key: DATABASE_URL

@@ -26,6 +26,7 @@ class OpenMeteoConnector(BaseConnector):
                     "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,precipitation",
                     "hourly": "boundary_layer_height",
                     "forecast_days": 1,
+                    "timezone": "Asia/Kolkata",
                 },
                 timeout=8.0,
             )
@@ -33,13 +34,16 @@ class OpenMeteoConnector(BaseConnector):
             data = resp.json()
             curr = data.get("current", {})
             blh_list = data.get("hourly", {}).get("boundary_layer_height", [450.0])
+            idx = min(23, (datetime.now(timezone.utc).hour + 5) % 24)
+            blh_val = blh_list[idx] if len(blh_list) > idx and blh_list[idx] is not None else 450.0
+            wind_kmh = float(curr.get("wind_speed_10m", profile["base_wind_speed"] * 3.6))
             return {
                 "temp_c": curr.get("temperature_2m", profile["base_temp"]),
                 "humidity_pct": curr.get("relative_humidity_2m", profile["base_humidity"]),
-                "wind_speed": curr.get("wind_speed_10m", profile["base_wind_speed"]),
+                "wind_speed": round(wind_kmh / 3.6, 2),
                 "wind_dir_deg": curr.get("wind_direction_10m", profile["base_wind_dir"]),
                 "precipitation_mm": curr.get("precipitation", 0.0),
-                "boundary_layer_m": blh_list[0] if blh_list else 450.0,
+                "boundary_layer_m": float(blh_val),
                 "data_origin": "live",
             }
 

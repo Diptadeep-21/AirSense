@@ -58,12 +58,19 @@ export function Navbar() {
             </span>
             <span className="tracking-tight">AirSense India</span>
           </Link>
-          {demoMode && (
+          {demoMode ? (
             <span
               title="Running with deterministic synthetic demo data (no external API keys needed)"
               className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 border border-amber-300 dark:border-amber-700"
             >
               DEMO MODE · Synthetic Data
+            </span>
+          ) : (
+            <span
+              title="Streaming real-time air quality and meteorological feeds from Open-Meteo & NASA"
+              className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700"
+            >
+              LIVE DATA · Real-Time Feed
             </span>
           )}
         </div>

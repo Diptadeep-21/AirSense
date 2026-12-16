@@ -8,6 +8,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.metrics import HTTP_REQUEST_DURATION, HTTP_REQUESTS_TOTAL
+from app.services.live_ingest import refresh_all_cities_on_startup
 
 settings = get_settings()
 configure_logging()
@@ -15,6 +16,7 @@ configure_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    refresh_all_cities_on_startup()
     yield
 
 

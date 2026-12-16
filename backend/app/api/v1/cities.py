@@ -21,6 +21,7 @@ from app.domain.aqi import get_aqi_category
 from app.domain.risk import compute_ward_health_risk
 from app.ml.forecasting import gaussian_plume_dispersion_factor, idw_interpolate
 from app.services.export import stations_to_csv
+from app.services.live_ingest import ensure_fresh_city_readings
 
 router = APIRouter(tags=["cities"])
 _firms = NasaFirmsConnector()
@@ -31,6 +32,7 @@ def list_cities(db: Session = Depends(get_db)) -> List[Dict[str, Any]]:
     cities = db.query(City).filter(City.is_active == True).all()
     out = []
     for c in cities:
+        ensure_fresh_city_readings(db, c.code)
         stations = db.query(Station).filter(Station.city_id == c.id).all()
         aqis = []
         latest_ts = None
@@ -118,6 +120,7 @@ def get_city_stations(city_code: str, db: Session = Depends(get_db)) -> List[Dic
     city = db.query(City).filter(City.code == city_code).first()
     if not city:
         raise HTTPException(status_code=404, detail="City not found")
+    ensure_fresh_city_readings(db, city_code)
     stations = db.query(Station).filter(Station.city_id == city.id).all()
     wards = {w.id: w.name for w in db.query(Ward).filter(Ward.city_id == city.id).all()}
     out = []

@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     )
 
     AIR_ENV: str = "development"
-    AIR_DEMO_MODE: bool = True
+    AIR_DEMO_MODE: bool = False
     AIR_SECRET_KEY: str = "airsense-india-dev-secret-change-in-production-32chars"
     AIR_ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     AIR_REFRESH_TOKEN_EXPIRE_DAYS: int = 7
