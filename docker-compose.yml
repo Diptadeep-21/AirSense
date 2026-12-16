@@ -1,0 +1,91 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: airsense_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airsense}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airsense}
+      POSTGRES_DB: ${POSTGRES_DB:-airsense}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airsense -d airsense"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: airsense_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: airsense_backend
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://airsense:airsense@postgres:5432/airsense
+      SYNC_DATABASE_URL: postgresql+psycopg://airsense:airsense@postgres:5432/airsense
+      REDIS_URL: redis://redis:6379/0
+      AIR_DEMO_MODE: ${AIR_DEMO_MODE:-true}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend/app:/app/app
+      - ml_artifacts:/app/artifacts
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: airsense_worker
+    command: celery -A app.workers.celery_app.celery_app worker --beat --loglevel=info
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://airsense:airsense@postgres:5432/airsense
+      SYNC_DATABASE_URL: postgresql+psycopg://airsense:airsense@postgres:5432/airsense
+      REDIS_URL: redis://redis:6379/0
+      AIR_DEMO_MODE: ${AIR_DEMO_MODE:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend/app:/app/app
+      - ml_artifacts:/app/artifacts
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: airsense_frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+      NEXT_PUBLIC_WS_URL: ws://localhost:8000/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  ml_artifacts:

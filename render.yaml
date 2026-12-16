@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: airsense-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    envVars:
+      - key: AIR_ENV
+        value: production
+      - key: AIR_DEMO_MODE
+        value: "true"
+      - key: AIR_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: airsense-db
+          property: connectionString
+      - key: SYNC_DATABASE_URL
+        fromDatabase:
+          name: airsense-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: airsense-redis
+          type: redis
+          property: connectionString
+      - key: CORS_ORIGINS
+        value: "*"
+
+  - type: web
+    name: airsense-frontend
+    runtime: docker
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    plan: free
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        value: https://airsense-backend.onrender.com/api/v1
+      - key: NEXT_PUBLIC_WS_URL
+        value: wss://airsense-backend.onrender.com/api/v1
+
+  - type: redis
+    name: airsense-redis
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: airsense-db
+    plan: free
+    databaseName: airsense
+    user: airsense
