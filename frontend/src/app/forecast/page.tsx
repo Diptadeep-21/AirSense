@@ -24,99 +24,147 @@ export default function ForecastPerformancePage() {
   }, []);
 
   if (error) {
-    return <div className="max-w-6xl mx-auto p-6 text-red-600">Error: {error}</div>;
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-8 text-sm text-accent-alert">
+        Unable to load model metrics: {error}
+      </div>
+    );
   }
 
   if (!data) {
-    return <div className="max-w-6xl mx-auto p-6 animate-pulse">Loading model performance metrics...</div>;
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-8 text-sm text-ink-muted">
+        Loading model evaluation metrics...
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Hyperlocal Forecasting & Model Performance</h1>
-        <p className="text-sm text-slate-500">
-          Backtesting evaluation of AirSense IDW + LightGBM Residual + Plume model against Persistence baseline.
+    <div className="max-w-6xl mx-auto px-4 lg:px-6 py-6 space-y-6">
+      <header className="pb-4 border-b border-hairline">
+        <div className="overline">Model Evaluation</div>
+        <h1 className="font-serif text-3xl font-semibold text-ink mt-1">
+          Hyperlocal Forecast Performance
+        </h1>
+        <p className="text-sm text-ink-secondary mt-1">
+          Rolling backtest of IDW + LightGBM residual + Gaussian plume dispersion against the persistence baseline.
         </p>
-      </div>
+      </header>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500 uppercase">Model MAE</div>
-          <div className="text-2xl font-bold mt-1">{data.overall.mae} µg/m³</div>
-          <div className="text-xs text-emerald-600 mt-1">Persistence: {data.overall.persistence_mae}</div>
+      {/* Editorial KPI Strip */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-6 py-3 border-b border-hairline">
+        <div>
+          <div className="overline">Mean Absolute Error</div>
+          <div className="font-mono tabular-nums text-2xl font-semibold text-ink mt-1">
+            {data.overall.mae} <span className="text-xs font-normal text-ink-muted">µg/m³</span>
+          </div>
+          <div className="text-xs text-ink-secondary font-mono tabular-nums mt-0.5">
+            Persistence: {data.overall.persistence_mae}
+          </div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500 uppercase">Model RMSE</div>
-          <div className="text-2xl font-bold mt-1">{data.overall.rmse} µg/m³</div>
-          <div className="text-xs text-emerald-600 mt-1">Persistence: {data.overall.persistence_rmse}</div>
+        <div>
+          <div className="overline">Root Mean Square Error</div>
+          <div className="font-mono tabular-nums text-2xl font-semibold text-ink mt-1">
+            {data.overall.rmse} <span className="text-xs font-normal text-ink-muted">µg/m³</span>
+          </div>
+          <div className="text-xs text-ink-secondary font-mono tabular-nums mt-0.5">
+            Persistence: {data.overall.persistence_rmse}
+          </div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500 uppercase">Skill Score vs Persistence</div>
-          <div className="text-2xl font-bold mt-1">{(data.overall.skill_score * 100).toFixed(1)}%</div>
-          <div className="text-xs text-slate-500 mt-1">Positive = beats baseline</div>
+        <div>
+          <div className="overline">Skill Score vs Persistence</div>
+          <div className="font-mono tabular-nums text-2xl font-semibold text-accent mt-1">
+            {(data.overall.skill_score * 100).toFixed(1)}%
+          </div>
+          <div className="text-xs text-ink-muted mt-0.5">1 − (RMSE / RMSE_pers)</div>
         </div>
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-xs text-slate-500 uppercase">90% Interval Coverage</div>
-          <div className="text-2xl font-bold mt-1">{(data.overall.coverage_90pct * 100).toFixed(1)}%</div>
-          <div className="text-xs text-slate-500 mt-1">Target: 90.0%</div>
+        <div>
+          <div className="overline">90% Interval Coverage</div>
+          <div className="font-mono tabular-nums text-2xl font-semibold text-ink mt-1">
+            {(data.overall.coverage_90pct * 100).toFixed(1)}%
+          </div>
+          <div className="text-xs text-ink-muted mt-0.5">Nominal target: 90.0%</div>
         </div>
       </div>
 
       {/* Backtest Chart */}
-      <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-        <h2 className="text-base font-semibold mb-3">Backtest Sample: Actual vs Predicted vs Persistence (PM2.5)</h2>
+      <section className="border border-hairline rounded bg-surface p-4 space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-serif text-lg font-semibold text-ink">
+            Backtest sample: Actual vs. forecast vs. persistence
+          </h2>
+          <span className="text-xs font-mono text-ink-muted">PM₂.₅ (µg/m³)</span>
+        </div>
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data.backtest_sample}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
-              <XAxis dataKey="step" />
-              <YAxis />
+            <LineChart data={data.backtest_sample} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="2 2" stroke="#DFDBD2" vertical={false} />
+              <XAxis dataKey="step" tick={{ fontSize: 11, fill: "#6B7280" }} axisLine={{ stroke: "#DFDBD2" }} />
+              <YAxis tick={{ fontSize: 11, fill: "#6B7280" }} axisLine={false} tickLine={false} />
               <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="actual_pm25" name="Actual PM2.5" stroke="#0f172a" strokeWidth={2} />
-              <Line type="monotone" dataKey="predicted_pm25" name="AirSense Forecast" stroke="#0284c7" strokeWidth={2} />
-              <Line type="monotone" dataKey="persistence_pm25" name="Persistence Baseline" stroke="#94a3b8" strokeDasharray="4 4" />
+              <Legend wrapperStyle={{ fontSize: "12px" }} />
+              <Line type="monotone" dataKey="actual_pm25" name="Observed" stroke="#14213D" strokeWidth={1.75} dot={false} />
+              <Line type="monotone" dataKey="predicted_pm25" name="AirSense Forecast" stroke="#0F5C6E" strokeWidth={1.75} dot={false} />
+              <Line type="monotone" dataKey="persistence_pm25" name="Persistence" stroke="#9AA5B4" strokeDasharray="4 4" strokeWidth={1.25} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
-      </div>
+      </section>
 
-      {/* Horizon Breakdown & Model Card */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <h2 className="text-base font-semibold mb-3">Horizon Breakdown (24h / 48h / 72h)</h2>
-          <table className="w-full text-sm">
+      {/* Horizon Table + Model Card */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <section className="md:col-span-7 border border-hairline rounded bg-surface overflow-hidden">
+          <div className="px-4 py-3 border-b border-hairline bg-subtle/60">
+            <h2 className="font-serif text-base font-semibold text-ink">Accuracy by forecast horizon</h2>
+          </div>
+          <table className="w-full text-sm border-collapse">
             <thead>
-              <tr className="text-left text-xs text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                <th className="py-2">Horizon</th>
-                <th>MAE</th>
-                <th>RMSE</th>
-                <th>Skill Score</th>
+              <tr className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary border-b border-hairline">
+                <th className="py-2.5 px-4 text-left">Horizon</th>
+                <th className="py-2.5 px-4 text-right">MAE</th>
+                <th className="py-2.5 px-4 text-right">RMSE</th>
+                <th className="py-2.5 px-4 text-right">Persistence RMSE</th>
+                <th className="py-2.5 px-4 text-right">Skill Score</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-hairline">
               {data.horizons.map((h: any) => (
-                <tr key={h.horizon} className="border-b border-slate-100 dark:border-slate-800/60">
-                  <td className="py-2 font-medium">{h.horizon}</td>
-                  <td>{h.mae}</td>
-                  <td>{h.rmse}</td>
-                  <td className="text-emerald-600 font-semibold">{(h.skill_score * 100).toFixed(1)}%</td>
+                <tr key={h.horizon}>
+                  <td className="py-2.5 px-4 font-mono font-medium text-ink">{h.horizon}</td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums">{h.mae}</td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums">{h.rmse}</td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-ink-secondary">{h.persistence_rmse}</td>
+                  <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-accent">
+                    {(h.skill_score * 100).toFixed(1)}%
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </section>
 
-        <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-sm">
-          <h2 className="text-base font-semibold">Model Card</h2>
-          <p><strong>Name:</strong> {data.model_card.name}</p>
-          <p><strong>Baseline:</strong> {data.model_card.baseline}</p>
-          <p><strong>Resolution:</strong> {data.model_card.spatial_resolution}</p>
-          <p><strong>Uncertainty:</strong> {data.model_card.prediction_intervals}</p>
-          <p className="text-slate-600 dark:text-slate-400"><strong>Known Limitations:</strong> {data.model_card.limitations}</p>
-        </div>
+        <section className="md:col-span-5 section-rule space-y-2.5 text-sm">
+          <div className="overline">Methodology & Limitations</div>
+          <h2 className="font-serif text-base font-semibold text-ink">{data.model_card.name}</h2>
+          <dl className="space-y-1.5 text-xs">
+            <div>
+              <dt className="inline font-semibold text-ink">Baseline: </dt>
+              <dd className="inline text-ink-secondary">{data.model_card.baseline}</dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold text-ink">Spatial resolution: </dt>
+              <dd className="inline text-ink-secondary">{data.model_card.spatial_resolution}</dd>
+            </div>
+            <div>
+              <dt className="inline font-semibold text-ink">Uncertainty: </dt>
+              <dd className="inline text-ink-secondary">{data.model_card.prediction_intervals}</dd>
+            </div>
+            <div className="pt-1 border-t border-hairline">
+              <dt className="font-semibold text-ink">Known limitations</dt>
+              <dd className="text-ink-secondary leading-relaxed mt-0.5">{data.model_card.limitations}</dd>
+            </div>
+          </dl>
+        </section>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Area,
   AreaChart,
@@ -12,10 +13,15 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Download, HelpCircle, Info, Layers, Wind } from "lucide-react";
+import { Download } from "lucide-react";
 import { AirSenseMap, LayerToggles } from "@/components/map/AirSenseMap";
 import { apiFetch, getExportUrl } from "@/lib/api";
-import { getCpcbAqiStyle } from "@/lib/aqi";
+import {
+  formatDataOrigin,
+  formatIndianNumber,
+  formatIstTimestamp,
+  getCpcbAqiStyle,
+} from "@/lib/aqi";
 
 interface CitySummary {
   id: string;
@@ -32,6 +38,8 @@ interface CitySummary {
   data_origin: string;
 }
 
+type WardTab = "forecast" | "sources" | "advisory" | "actions";
+
 export default function HomePage() {
   const [cities, setCities] = useState<CitySummary[]>([]);
   const [selectedCity, setSelectedCity] = useState<string>("delhi");
@@ -46,7 +54,7 @@ export default function HomePage() {
   const [attribution, setAttribution] = useState<any>(null);
   const [forecast, setForecast] = useState<any>(null);
   const [advisory, setAdvisory] = useState<any>(null);
-  const [showWhy, setShowWhy] = useState(false);
+  const [activeTab, setActiveTab] = useState<WardTab>("forecast");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,12 +135,13 @@ export default function HomePage() {
   const activeCity = cities.find((c) => c.code === selectedCity);
   const selectedWardFeature = wardsGeo?.features.find((f) => f.properties?.id === selectedWardId);
   const wp = selectedWardFeature?.properties || {};
-  const aqiStyle = getCpcbAqiStyle(Number(wp.aqi || activeCity?.avg_aqi || 120));
+  const displayAqi = Number(wp.aqi || activeCity?.avg_aqi || 0);
+  const aqiStyle = getCpcbAqiStyle(displayAqi);
 
   const attrChartData = attribution
     ? [
         { name: "Vehicular", pct: attribution.vehicular_pct },
-        { name: "Const. Dust", pct: attribution.construction_dust_pct },
+        { name: "Const. dust", pct: attribution.construction_dust_pct },
         { name: "Industrial", pct: attribution.industrial_pct },
         { name: "Biomass", pct: attribution.biomass_burning_pct },
         { name: "Residential", pct: attribution.residential_pct },
@@ -141,28 +150,30 @@ export default function HomePage() {
     : [];
 
   return (
-    <div className="max-w-[1600px] mx-auto p-4 space-y-4">
-      {/* Top Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="city-select" className="text-xs font-semibold uppercase text-slate-500">
-            City:
-          </label>
-          <select
-            id="city-select"
-            value={selectedCity}
-            onChange={(e) => setSelectedCity(e.target.value)}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium"
-          >
-            {cities.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name} (AQI {c.avg_aqi} · {c.aqi_category})
-              </option>
-            ))}
-          </select>
+    <div className="max-w-[1600px] mx-auto px-4 lg:px-6 py-4 space-y-3">
+      {/* Compact Editorial Control Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-hairline">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <label htmlFor="city-select" className="overline">
+              Jurisdiction
+            </label>
+            <select
+              id="city-select"
+              value={selectedCity}
+              onChange={(e) => setSelectedCity(e.target.value)}
+              className="px-2.5 py-1 rounded border border-hairline bg-surface text-sm font-medium text-ink focus:outline-none focus:border-accent"
+            >
+              {cities.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name} — AQI {c.avg_aqi} ({c.aqi_category})
+                </option>
+              ))}
+            </select>
+          </div>
 
-          <div className="flex items-center gap-2 ml-2 pl-2 border-l border-slate-200 dark:border-slate-700">
-            <span className="text-xs font-semibold text-slate-500">Time Horizon:</span>
+          <div className="flex items-center gap-1 border-l border-hairline pl-4">
+            <span className="overline mr-2">Horizon</span>
             {[0, 24, 48, 72].map((h) => (
               <button
                 key={h}
@@ -170,10 +181,10 @@ export default function HomePage() {
                   setHorizon(h);
                   if (h > 0) setLayers((prev) => ({ ...prev, heatmap: true }));
                 }}
-                className={`px-2.5 py-1 rounded text-xs font-medium ${
+                className={`px-2.5 py-1 rounded text-xs font-mono tabular-nums transition-colors duration-150 ${
                   horizon === h
-                    ? "bg-sky-600 text-white"
-                    : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                    ? "bg-ink text-canvas font-medium"
+                    : "text-ink-secondary hover:bg-subtle"
                 }`}
               >
                 {h === 0 ? "Now" : `+${h}h`}
@@ -182,69 +193,67 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={getExportUrl(`/export/stations.csv?city_code=${selectedCity}`)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <Download className="h-3.5 w-3.5" /> CSV
-          </a>
-          <a
-            href={getExportUrl(`/export/wards.geojson?city_code=${selectedCity}`)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <Download className="h-3.5 w-3.5" /> GeoJSON
-          </a>
+        <div className="flex flex-wrap items-center gap-3 text-xs">
           {activeCity && (
-            <span className="text-xs text-slate-500 flex items-center gap-1">
-              <Info className="h-3.5 w-3.5" />
-              Origin: <strong>{activeCity.data_origin}</strong>
+            <span className="text-ink-muted font-mono tabular-nums">
+              {formatDataOrigin(activeCity.data_origin)} · {formatIstTimestamp(activeCity.last_updated)}
             </span>
           )}
+          <div className="flex items-center gap-2 border-l border-hairline pl-3">
+            <a
+              href={getExportUrl(`/export/stations.csv?city_code=${selectedCity}`)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-hairline text-ink hover:bg-subtle transition-colors"
+            >
+              <Download className="h-3 w-3" strokeWidth={1.5} /> Export CSV
+            </a>
+            <a
+              href={getExportUrl(`/export/wards.geojson?city_code=${selectedCity}`)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-hairline text-ink hover:bg-subtle transition-colors"
+            >
+              <Download className="h-3 w-3" strokeWidth={1.5} /> Export GeoJSON
+            </a>
+          </div>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-300 text-red-800 dark:text-red-200 text-sm">
-          {error}
+        <div className="p-3 rounded border border-accent-alert bg-surface text-accent-alert text-sm">
+          Unable to load city telemetry: {error}
         </div>
       )}
 
-      {/* Main Grid: Map + Ward Side Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 space-y-3">
-          {/* Layer Toggles */}
-          <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-1">
-              <Layers className="h-3.5 w-3.5" /> Layers:
-            </span>
-            {(
-              [
-                ["wards", "Wards"],
-                ["heatmap", "1km Heatmap"],
-                ["stations", "CAAQMS Stations"],
-                ["sources", "Emission Sources"],
-                ["thermal", "NASA FIRMS Fires"],
-                ["vulnerable", "Hospitals & Schools"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                onClick={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
-                  layers[key]
-                    ? "bg-sky-50 border-sky-400 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200"
-                    : "border-slate-200 dark:border-slate-700 text-slate-500"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+      {/* Asymmetric Split: Dominant Map + Structured Ward Intelligence Desk */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-8 flex flex-col border border-hairline rounded bg-surface overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-hairline bg-subtle/60">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="overline">Map Layers</span>
+              {(
+                [
+                  ["wards", "Wards"],
+                  ["heatmap", "1 km Grid"],
+                  ["stations", "CAAQMS Stations"],
+                  ["sources", "Emission Sources"],
+                  ["thermal", "Thermal Anomalies"],
+                  ["vulnerable", "Sensitive Sites"],
+                ] as const
+              ).map(([key, label]) => (
+                <label key={key} className="inline-flex items-center gap-1.5 cursor-pointer select-none text-ink-secondary hover:text-ink">
+                  <input
+                    type="checkbox"
+                    checked={layers[key]}
+                    onChange={() => setLayers((prev) => ({ ...prev, [key]: !prev[key] }))}
+                    className="rounded border-hairline accent-[#0F5C6E]"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
-          <div className="h-[560px] rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 overflow-hidden shadow-sm">
+          <div className="flex-1 min-h-[540px] relative">
             {loading ? (
-              <div className="w-full h-full flex items-center justify-center animate-pulse text-slate-500">
+              <div className="w-full h-full min-h-[540px] flex items-center justify-center bg-subtle/40 text-sm text-ink-muted">
                 Loading geospatial layers...
               </div>
             ) : (
@@ -264,101 +273,172 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Ward Side Panel */}
-        <aside className="lg:col-span-4 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-4 shadow-sm overflow-y-auto max-h-[620px]">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs uppercase tracking-wider text-slate-500 font-semibold">
-                Ward Intelligence
-              </p>
-              <h2 className="text-xl font-bold">{wp.name || "Select a ward on map"}</h2>
-              <p className="text-xs text-slate-500">
-                Pop: {wp.population ? Number(wp.population).toLocaleString() : "—"} · Risk:{" "}
-                <strong className="uppercase">{wp.risk_level || "—"}</strong> ({wp.risk_score || 0}/100)
+        {/* Right Desk: Ward Intelligence */}
+        <aside className="lg:col-span-4 border border-hairline rounded bg-surface flex flex-col max-h-[620px]">
+          {/* Ward Header */}
+          <div className="p-4 border-b border-hairline flex items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="overline">Ward Assessment</div>
+              <h1 className="font-serif text-2xl font-semibold leading-tight text-ink">
+                {wp.name || "Select a ward"}
+              </h1>
+              <p className="text-xs text-ink-secondary tabular-nums">
+                Population {formatIndianNumber(wp.population)} · Risk index{" "}
+                <span className="font-mono font-medium text-ink">{wp.risk_score ?? "—"}/100</span> (
+                {String(wp.risk_level || "—").toLowerCase()})
               </p>
             </div>
-            <div className={`px-3 py-1.5 rounded-lg text-center ${aqiStyle.bg} ${aqiStyle.text}`}>
-              <div className="text-2xl font-extrabold leading-none">{wp.aqi || "—"}</div>
-              <div className="text-[10px] font-semibold uppercase mt-0.5">{aqiStyle.label}</div>
+
+            <div
+              className="px-3 py-2 rounded text-right shrink-0"
+              style={{ backgroundColor: aqiStyle.hex, color: aqiStyle.textHex }}
+            >
+              <div className="font-mono tabular-nums text-3xl font-semibold leading-none">
+                {displayAqi || "—"}
+              </div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider mt-1">
+                {aqiStyle.label}
+              </div>
             </div>
           </div>
 
-          {/* Source Attribution */}
-          {attribution && (
-            <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold flex items-center gap-1.5">
-                  <Wind className="h-4 w-4 text-sky-600" /> Source Attribution
-                </h3>
-                <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
-                  Confidence: {Math.round(attribution.confidence_score * 100)}%
-                </span>
-              </div>
-              <div className="h-40">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={attrChartData} layout="vertical" margin={{ left: 10, right: 15 }}>
-                    <XAxis type="number" domain={[0, 60]} hide />
-                    <YAxis type="category" dataKey="name" width={82} tick={{ fontSize: 11 }} />
-                    <Tooltip formatter={(v: any) => `${v}%`} />
-                    <Bar dataKey="pct" fill="#0284c7" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+          {/* Progressive Disclosure Tabs */}
+          <div className="flex border-b border-hairline px-4 gap-5 text-xs" role="tablist">
+            {(
+              [
+                ["forecast", "Forecast"],
+                ["sources", "Sources"],
+                ["advisory", "Advisory"],
+                ["actions", "Actions"],
+              ] as const
+            ).map(([tab, label]) => (
               <button
-                onClick={() => setShowWhy(!showWhy)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-sky-600 hover:underline"
+                key={tab}
+                role="tab"
+                aria-selected={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+                className={`py-2.5 border-b-2 transition-colors duration-150 ${
+                  activeTab === tab
+                    ? "border-accent text-ink font-semibold"
+                    : "border-transparent text-ink-secondary hover:text-ink"
+                }`}
               >
-                <HelpCircle className="h-3.5 w-3.5" />
-                {showWhy ? "Hide" : "Why this attribution?"}
+                {label}
               </button>
-              {showWhy && (
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 text-xs space-y-1.5">
-                  <p className="font-medium">{attribution.top_factors?.why_summary}</p>
+            ))}
+          </div>
+
+          {/* Tab Body */}
+          <div className="p-4 flex-1 overflow-y-auto space-y-4 text-sm">
+            {activeTab === "forecast" && (
+              <div className="space-y-3">
+                <div className="flex items-baseline justify-between">
+                  <span className="font-medium text-ink">72-hour PM₂.₅ trajectory</span>
+                  <span className="text-[11px] font-mono text-ink-muted">90% interval · µg/m³</span>
+                </div>
+                {forecast?.points ? (
+                  <div className="h-52">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={forecast.points} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="2 2" stroke="#DFDBD2" vertical={false} />
+                        <XAxis
+                          dataKey="lead_hours"
+                          tickFormatter={(v) => `+${v}h`}
+                          tick={{ fontSize: 11, fill: "#6B7280" }}
+                          axisLine={{ stroke: "#DFDBD2" }}
+                        />
+                        <YAxis tick={{ fontSize: 11, fill: "#6B7280" }} axisLine={false} tickLine={false} />
+                        <Tooltip
+                          formatter={(val: any) => [`${val} µg/m³`, "PM2.5"]}
+                          labelFormatter={(l) => `+${l} hours ahead`}
+                        />
+                        <Area type="monotone" dataKey="pm25_upper" stroke="none" fill="#0F5C6E" fillOpacity={0.12} />
+                        <Area type="monotone" dataKey="pm25_pred" stroke="#0F5C6E" strokeWidth={1.75} fill="none" />
+                        <Area type="monotone" dataKey="pm25_lower" stroke="none" fill="#FAF8F4" fillOpacity={0.85} />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted">Loading forecast series...</p>
+                )}
+                <p className="text-xs text-ink-secondary leading-relaxed border-t border-hairline pt-2">
+                  Model: IDW spatial interpolation + LightGBM residual + Gaussian plume dispersion.{" "}
+                  <Link href="/forecast" className="text-accent underline">
+                    Inspect backtest metrics
+                  </Link>
+                </p>
+              </div>
+            )}
+
+            {activeTab === "sources" && attribution && (
+              <div className="space-y-3">
+                <div className="flex items-baseline justify-between">
+                  <span className="font-medium text-ink">Estimated source mix</span>
+                  <span className="text-[11px] font-mono tabular-nums text-ink-secondary">
+                    Confidence {Math.round(attribution.confidence_score * 100)}%
+                  </span>
+                </div>
+                <div className="h-44">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={attrChartData} layout="vertical" margin={{ left: 6, right: 16 }}>
+                      <XAxis type="number" domain={[0, 60]} hide />
+                      <YAxis type="category" dataKey="name" width={78} tick={{ fontSize: 11, fill: "#4A5568" }} axisLine={false} tickLine={false} />
+                      <Tooltip formatter={(v: any) => [`${v}%`, "Share"]} />
+                      <Bar dataKey="pct" fill="#0F5C6E" barSize={14} radius={[0, 2, 2, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="border-t border-hairline pt-2.5 space-y-1.5 text-xs">
+                  <div className="overline">Attribution rationale</div>
+                  <p className="text-ink leading-relaxed">{attribution.top_factors?.why_summary}</p>
                   {attribution.top_factors?.factors?.slice(0, 3).map((f: any, i: number) => (
-                    <p key={i} className="text-slate-600 dark:text-slate-300">
-                      • <strong>{f.feature}:</strong> {f.explanation}
+                    <p key={i} className="text-ink-secondary">
+                      • <strong className="text-ink">{f.feature}:</strong> {f.explanation}
                     </p>
                   ))}
                 </div>
-              )}
-            </div>
-          )}
-
-          {/* 72h Forecast Chart */}
-          {forecast?.points && (
-            <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold">72h PM2.5 Forecast (90% Interval)</h3>
-                <span className="text-[11px] text-slate-500">IDW + LGBM</span>
               </div>
-              <div className="h-36">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={forecast.points}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                    <XAxis dataKey="lead_hours" tickFormatter={(v) => `+${v}h`} tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} width={32} />
-                    <Tooltip />
-                    <Area type="monotone" dataKey="pm25_upper" stroke="none" fill="#bae6fd" fillOpacity={0.45} />
-                    <Area type="monotone" dataKey="pm25_pred" stroke="#0284c7" strokeWidth={2} fill="none" />
-                    <Area type="monotone" dataKey="pm25_lower" stroke="none" fill="#ffffff" fillOpacity={0.6} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          )}
+            )}
 
-          {/* Citizen Health Advisory Preview */}
-          {advisory && (
-            <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-1.5">
-              <h3 className="text-sm font-semibold">Health Advisory</h3>
-              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
-                {advisory.advisory_text}
-              </p>
-              <p className="text-[11px] text-slate-400">
-                Mode: {advisory.generation_mode} · Origin: {advisory.data_origin}
-              </p>
-            </div>
-          )}
+            {activeTab === "advisory" && advisory && (
+              <div className="space-y-3">
+                <div className="overline">Public health guidance</div>
+                <p className="text-sm text-ink leading-relaxed">{advisory.advisory_text}</p>
+                <div className="border-t border-hairline pt-2 text-[11px] font-mono text-ink-muted">
+                  Source: {formatDataOrigin(advisory.data_origin)} · Channel: CPCB grounded template
+                </div>
+                <Link
+                  href="/citizen"
+                  className="inline-block text-xs font-medium text-accent underline"
+                >
+                  Open multilingual citizen & kiosk view
+                </Link>
+              </div>
+            )}
+
+            {activeTab === "actions" && (
+              <div className="space-y-3 text-xs">
+                <div className="overline">Recommended operational actions</div>
+                <p className="text-ink-secondary leading-relaxed">
+                  Review upwind emission sources flagged for {wp.name || "this ward"}, assign field inspectors, or export an audit-ready PDF evidence pack.
+                </p>
+                <div className="flex flex-col gap-2 pt-1">
+                  <Link
+                    href="/enforcement"
+                    className="px-3 py-2 rounded bg-ink text-canvas font-medium text-center hover:opacity-90"
+                  >
+                    Open enforcement queue
+                  </Link>
+                  <Link
+                    href="/assistant"
+                    className="px-3 py-2 rounded border border-hairline text-ink font-medium text-center hover:bg-subtle"
+                  >
+                    Query Ask AirSense
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
         </aside>
       </div>
     </div>

@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { RefreshCw, Shield } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { formatDataOrigin } from "@/lib/aqi";
 
 export default function AdminPage() {
   const { user } = useAuth();
@@ -29,70 +30,99 @@ export default function AdminPage() {
 
   if (!user || user.role !== "admin") {
     return (
-      <div className="max-w-xl mx-auto p-8 mt-10 bg-white dark:bg-slate-900 rounded-xl border text-center space-y-4">
-        <Shield className="h-10 w-10 text-sky-600 mx-auto" />
-        <h1 className="text-xl font-bold">System Admin Console</h1>
-        <p className="text-sm text-slate-500">Sign in as System Admin (`admin@airsense.in`) to manage data connectors and RBAC users.</p>
-        <Link href="/login" className="inline-block px-4 py-2 rounded-lg bg-sky-600 text-white text-sm font-semibold">
-          Sign In
-        </Link>
+      <div className="max-w-2xl mx-auto px-4 py-12 space-y-4">
+        <div className="overline">Restricted Access</div>
+        <h1 className="font-serif text-3xl font-semibold text-ink">System Administration</h1>
+        <p className="text-sm text-ink-secondary leading-relaxed">
+          Sign in with a System Admin account (<span className="font-mono">admin@airsense.in</span>) to inspect ingestion circuit breakers and manage RBAC users.
+        </p>
+        <div className="pt-2">
+          <Link
+            href="/login"
+            className="inline-block px-4 py-2 rounded bg-ink text-canvas text-sm font-medium hover:opacity-90"
+          >
+            Sign in to continue
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
-      <h1 className="text-2xl font-bold">System Health, Connectors & RBAC</h1>
-      {error && <div className="p-3 rounded bg-red-50 text-red-700 text-sm">{error}</div>}
+    <div className="max-w-6xl mx-auto px-4 lg:px-6 py-6 space-y-6">
+      <header className="pb-4 border-b border-hairline">
+        <div className="overline">Platform Operations</div>
+        <h1 className="font-serif text-3xl font-semibold text-ink mt-1">
+          Connectors, Circuit Breakers & RBAC
+        </h1>
+      </header>
 
-      {/* Connectors */}
-      <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <h2 className="text-base font-semibold">Ingestion Connectors & Circuit Breakers</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {connectors.map((c) => (
-            <div key={c.name} className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-sm">{c.name}</span>
-                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-semibold uppercase">
-                  {c.circuit_state}
-                </span>
-              </div>
-              <p className="text-slate-500">Origin: {c.last_origin}</p>
-              <button
-                onClick={() => syncConnector(c.name)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 font-medium hover:bg-slate-200"
-              >
-                <RefreshCw className="h-3 w-3" /> Trigger Sync
-              </button>
-            </div>
-          ))}
+      {error && (
+        <div className="p-3 rounded border border-accent-alert bg-surface text-accent-alert text-sm">
+          {error}
         </div>
-      </div>
+      )}
 
-      {/* Users */}
-      <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <h2 className="text-base font-semibold">RBAC Users</h2>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-slate-500 border-b border-slate-200 dark:border-slate-800">
-              <th className="py-2">Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b border-slate-100 dark:border-slate-800/60">
-                <td className="py-2 font-medium">{u.full_name}</td>
-                <td>{u.email}</td>
-                <td><span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs">{u.role}</span></td>
-                <td>{u.is_active ? "Active" : "Disabled"}</td>
+      <section className="space-y-3">
+        <div className="overline">Data Ingestion</div>
+        <h2 className="font-serif text-lg font-semibold text-ink">Source connector status</h2>
+        <div className="border border-hairline rounded bg-surface overflow-x-auto">
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary border-b border-hairline bg-subtle/60">
+                <th className="py-2.5 px-4 text-left">Connector</th>
+                <th className="py-2.5 px-4 text-left">Circuit State</th>
+                <th className="py-2.5 px-4 text-left">Last Origin</th>
+                <th className="py-2.5 px-4 text-right">Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-hairline">
+              {connectors.map((c) => (
+                <tr key={c.name}>
+                  <td className="py-2.5 px-4 font-mono font-medium text-ink">{c.name}</td>
+                  <td className="py-2.5 px-4 font-mono text-xs uppercase text-accent">{c.circuit_state}</td>
+                  <td className="py-2.5 px-4 text-xs text-ink-secondary">{formatDataOrigin(c.last_origin)}</td>
+                  <td className="py-2.5 px-4 text-right">
+                    <button
+                      onClick={() => syncConnector(c.name)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-hairline text-xs text-ink hover:bg-subtle"
+                    >
+                      <RefreshCw className="h-3 w-3" strokeWidth={1.5} /> Sync now
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="section-rule space-y-3">
+        <div className="overline">Access Control</div>
+        <h2 className="font-serif text-lg font-semibold text-ink">Registered accounts</h2>
+        <div className="border border-hairline rounded bg-surface overflow-x-auto">
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr className="text-[11px] font-semibold uppercase tracking-wider text-ink-secondary border-b border-hairline bg-subtle/60">
+                <th className="py-2.5 px-4 text-left">Name</th>
+                <th className="py-2.5 px-4 text-left">Email</th>
+                <th className="py-2.5 px-4 text-left">Role</th>
+                <th className="py-2.5 px-4 text-left">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline">
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td className="py-2.5 px-4 font-medium text-ink">{u.full_name}</td>
+                  <td className="py-2.5 px-4 font-mono text-xs text-ink-secondary">{u.email}</td>
+                  <td className="py-2.5 px-4 font-mono text-xs text-ink">{u.role}</td>
+                  <td className="py-2.5 px-4 text-xs text-ink-secondary">{u.is_active ? "Active" : "Disabled"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

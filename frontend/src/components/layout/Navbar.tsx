@@ -3,38 +3,25 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Activity,
-  Bot,
-  Building2,
-  HeartPulse,
-  LogIn,
-  LogOut,
-  MapPin,
-  Moon,
-  ShieldAlert,
-  Sliders,
-  Sun,
-  Wind,
-} from "lucide-react";
+import { LogOut, Moon, Sun } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Live Map", icon: MapPin },
-  { href: "/forecast", label: "Forecast & Models", icon: Activity },
-  { href: "/enforcement", label: "Enforcement", icon: ShieldAlert },
-  { href: "/citizen", label: "Citizen Advisory", icon: HeartPulse },
-  { href: "/compare", label: "Multi-City", icon: Building2 },
-  { href: "/assistant", label: "Ask AirSense", icon: Bot },
-  { href: "/admin", label: "System", icon: Sliders },
+  { href: "/", label: "Map" },
+  { href: "/forecast", label: "Forecasts" },
+  { href: "/enforcement", label: "Enforcement" },
+  { href: "/citizen", label: "Citizen Advisory" },
+  { href: "/compare", label: "Multi-City" },
+  { href: "/assistant", label: "Ask AirSense" },
+  { href: "/admin", label: "System" },
 ];
 
 export function Navbar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const [dark, setDark] = useState(false);
-  const [demoMode, setDemoMode] = useState(true);
+  const [demoMode, setDemoMode] = useState<boolean | null>(null);
 
   useEffect(() => {
     apiFetch<{ demo_mode: boolean }>("/health")
@@ -49,97 +36,93 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
-      <div className="max-w-[1600px] mx-auto px-4 h-14 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white">
-              <Wind className="h-4 w-4" />
+    <header className="sticky top-0 z-40 border-b border-hairline bg-surface">
+      <div className="max-w-[1600px] mx-auto px-4 lg:px-6 h-12 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4 shrink-0">
+          <Link href="/" className="flex items-baseline gap-2 text-ink hover:opacity-80 transition-opacity">
+            <span className="font-serif text-lg font-bold tracking-tight">AirSense India</span>
+            <span className="hidden xl:inline text-[11px] font-mono uppercase tracking-wider text-ink-muted">
+              CPCB Intelligence
             </span>
-            <span className="tracking-tight">AirSense India</span>
           </Link>
-          {demoMode ? (
-            <span
-              title="Running with deterministic synthetic demo data (no external API keys needed)"
-              className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 border border-amber-300 dark:border-amber-700"
-            >
-              DEMO MODE · Synthetic Data
-            </span>
-          ) : (
-            <span
-              title="Streaming real-time air quality and meteorological feeds from Open-Meteo & NASA"
-              className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700"
-            >
-              LIVE DATA · Real-Time Feed
+
+          {demoMode !== null && (
+            <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-mono text-ink-secondary border-l border-hairline pl-3">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  demoMode ? "bg-amber-600" : "bg-emerald-700"
+                }`}
+              />
+              {demoMode ? "Simulated baseline" : "Live feed"}
             </span>
           )}
         </div>
 
-        <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
+        <nav className="hidden lg:flex items-center gap-5 h-full" aria-label="Primary navigation">
           {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
             const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+                className={`h-full inline-flex items-center text-[13px] whitespace-nowrap border-b-2 transition-colors duration-150 ${
                   active
-                    ? "bg-sky-600 text-white"
-                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "border-accent text-ink font-semibold"
+                    : "border-transparent text-ink-secondary hover:text-ink"
                 }`}
               >
-                <Icon className="h-4 w-4" />
                 {item.label}
               </Link>
             );
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             onClick={toggleTheme}
-            aria-label="Toggle light or dark mode"
-            className="p-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Toggle color theme"
+            className="p-1.5 rounded border border-hairline text-ink-secondary hover:text-ink hover:bg-subtle transition-colors duration-150"
           >
-            {dark ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-700" />}
+            {dark ? <Sun className="h-3.5 w-3.5" strokeWidth={1.5} /> : <Moon className="h-3.5 w-3.5" strokeWidth={1.5} />}
           </button>
 
           {user ? (
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-block text-xs px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 font-medium">
-                {user.role.replace("_", " ").toUpperCase()}
+            <div className="flex items-center gap-2 border-l border-hairline pl-2.5">
+              <span className="hidden sm:inline-block text-[11px] font-mono uppercase tracking-wide text-ink-secondary">
+                {user.role.replace("_", " ")}
               </span>
               <button
                 onClick={logout}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium border border-hairline text-ink hover:bg-subtle transition-colors duration-150"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-3 w-3" strokeWidth={1.5} />
                 Sign out
               </button>
             </div>
           ) : (
             <Link
               href="/login"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-900 dark:bg-sky-600 text-white hover:opacity-90"
+              className="px-3 py-1 rounded text-xs font-medium bg-ink text-canvas hover:opacity-90 transition-opacity whitespace-nowrap"
             >
-              <LogIn className="h-3.5 w-3.5" />
-              Officer / Admin Login
+              Sign in
             </Link>
           )}
         </div>
       </div>
 
-      {/* Mobile horizontal nav */}
-      <nav className="lg:hidden flex overflow-x-auto gap-1 px-3 py-1.5 border-t border-slate-100 dark:border-slate-800">
+      {/* Mobile / Tablet compact horizontal nav */}
+      <nav
+        className="lg:hidden flex overflow-x-auto gap-4 px-4 py-1.5 border-t border-hairline bg-canvas"
+        aria-label="Mobile navigation"
+      >
         {NAV_ITEMS.map((item) => {
           const active = pathname === item.href;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`whitespace-nowrap px-2.5 py-1 rounded text-xs font-medium ${
-                active ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-300"
+              className={`whitespace-nowrap text-xs py-0.5 border-b-2 ${
+                active ? "border-accent text-ink font-semibold" : "border-transparent text-ink-secondary"
               }`}
             >
               {item.label}

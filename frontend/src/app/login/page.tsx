@@ -20,7 +20,7 @@ export default function LoginPage() {
       await login(email, password);
       router.push("/");
     } catch (err: any) {
-      setError(err.message || "Login failed");
+      setError(err.message || "Authentication failed");
     } finally {
       setLoading(false);
     }
@@ -32,69 +32,71 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-12 p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
-      <div>
-        <h1 className="text-xl font-bold">AirSense India — Role Sign In</h1>
-        <p className="text-xs text-slate-500 mt-1">
-          Citizens do not need to log in. Sign in for City Admin, Enforcement, or System Admin access.
+    <div className="max-w-lg mx-auto px-4 py-12 space-y-6">
+      <header className="pb-4 border-b border-hairline">
+        <div className="overline">Municipal & Enforcement Access</div>
+        <h1 className="font-serif text-3xl font-semibold text-ink mt-1">Sign in to AirSense India</h1>
+        <p className="text-sm text-ink-secondary mt-1">
+          For city administrators, enforcement officers, and system operators. Public citizen advisories require no sign-in.
         </p>
-      </div>
+      </header>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => quickFill("delhi.admin@airsense.in")}
-          className="px-2.5 py-1 rounded bg-sky-50 dark:bg-sky-900/40 text-sky-800 dark:text-sky-200 text-xs font-medium"
-        >
-          Demo: City Admin
-        </button>
-        <button
-          type="button"
-          onClick={() => quickFill("officer@airsense.in")}
-          className="px-2.5 py-1 rounded bg-amber-50 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-xs font-medium"
-        >
-          Demo: Enforcement Officer
-        </button>
-        <button
-          type="button"
-          onClick={() => quickFill("admin@airsense.in")}
-          className="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 text-xs font-medium"
-        >
-          Demo: System Admin
-        </button>
-      </div>
+      {error && (
+        <div className="p-3 rounded border border-accent-alert bg-surface text-accent-alert text-xs">
+          {error}
+        </div>
+      )}
 
-      {error && <div className="p-2.5 rounded bg-red-50 text-red-700 text-xs">{error}</div>}
-
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs font-semibold mb-1">Email</label>
+          <label htmlFor="login-email" className="overline block mb-1">
+            Official Email
+          </label>
           <input
+            id="login-email"
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+            className="w-full px-3 py-2 rounded border border-hairline bg-surface text-sm text-ink"
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold mb-1">Password</label>
+          <label htmlFor="login-password" className="overline block mb-1">
+            Password
+          </label>
           <input
+            id="login-password"
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm"
+            className="w-full px-3 py-2 rounded border border-hairline bg-surface text-sm text-ink"
           />
         </div>
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 rounded-lg bg-sky-600 text-white font-semibold text-sm hover:bg-sky-700 disabled:opacity-50"
+          className="px-5 py-2 rounded bg-ink text-canvas font-medium text-sm hover:opacity-90 disabled:opacity-50"
         >
-          {loading ? "Signing in..." : "Sign In"}
+          {loading ? "Signing in..." : "Sign in"}
         </button>
       </form>
+
+      <div className="section-rule space-y-2 text-xs">
+        <div className="overline">Evaluation Accounts</div>
+        <div className="flex flex-wrap gap-4 text-accent">
+          <button type="button" onClick={() => quickFill("delhi.admin@airsense.in")} className="underline">
+            Fill City Administrator
+          </button>
+          <button type="button" onClick={() => quickFill("officer@airsense.in")} className="underline">
+            Fill Enforcement Officer
+          </button>
+          <button type="button" onClick={() => quickFill("admin@airsense.in")} className="underline">
+            Fill System Admin
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

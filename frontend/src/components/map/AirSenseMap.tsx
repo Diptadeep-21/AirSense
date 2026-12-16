@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
+import { getCpcbAqiStyle } from "@/lib/aqi";
 
 export interface LayerToggles {
   wards: boolean;
@@ -25,6 +26,11 @@ interface AirSenseMapProps {
   onSelectWard: (wardId: string) => void;
 }
 
+const BASEMAP_TILES = {
+  light: "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+  dark: "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+};
+
 export function AirSenseMap({
   centerLat,
   centerLng,
@@ -43,29 +49,40 @@ export function AirSenseMap({
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+    const isDark = document.documentElement.classList.contains("dark");
 
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: {
         version: 8,
         sources: {
-          osm: {
+          basemap: {
             type: "raster",
-            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+            tiles: [isDark ? BASEMAP_TILES.dark : BASEMAP_TILES.light],
             tileSize: 256,
-            attribution: "© OpenStreetMap contributors",
+            attribution: "© OpenStreetMap · © CARTO",
           },
         },
-        layers: [{ id: "osm-tiles", type: "raster", source: "osm" }],
+        layers: [{ id: "basemap-tiles", type: "raster", source: "basemap" }],
       },
       center: [centerLng, centerLat],
       zoom: 11.2,
     });
 
-    map.addControl(new maplibregl.NavigationControl(), "top-right");
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     mapRef.current = map;
 
+    const observer = new MutationObserver(() => {
+      const darkNow = document.documentElement.classList.contains("dark");
+      const src = map.getSource("basemap") as maplibregl.RasterTileSource | undefined;
+      if (src && typeof src.setTiles === "function") {
+        src.setTiles([darkNow ? BASEMAP_TILES.dark : BASEMAP_TILES.light]);
+      }
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
     return () => {
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
     };
@@ -77,7 +94,6 @@ export function AirSenseMap({
     map.flyTo({ center: [centerLng, centerLat], zoom: 11.2, essential: true });
   }, [centerLat, centerLng]);
 
-  // Update GeoJSON layers (wards + 1km heatmap)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -94,7 +110,7 @@ export function AirSenseMap({
             source: "wards-src",
             paint: {
               "fill-color": ["get", "aqi_color"],
-              "fill-opacity": 0.28,
+              "fill-opacity": 0.24,
             },
           });
           map.addLayer({
@@ -102,13 +118,13 @@ export function AirSenseMap({
             type: "line",
             source: "wards-src",
             paint: {
-              "line-color": "#0f172a",
-              "line-width": 1.5,
+              "line-color": "#14213D",
+              "line-width": 1.25,
+              "line-opacity": 0.65,
             },
           });
           map.on("click", "wards-fill", (e) => {
-            const feat = e.features?.[0];
-            const wardId = feat?.properties?.id;
+            const wardId = e.features?.[0]?.properties?.id;
             if (wardId) onSelectWard(String(wardId));
           });
           map.on("mouseenter", "wards-fill", () => {
@@ -133,7 +149,7 @@ export function AirSenseMap({
             source: "heatmap-src",
             paint: {
               "fill-color": ["get", "aqi_color"],
-              "fill-opacity": 0.42,
+              "fill-opacity": 0.38,
             },
           });
         }
@@ -148,7 +164,6 @@ export function AirSenseMap({
     }
   }, [wardsGeoJson, heatmapGeoJson, layers.wards, layers.heatmap, onSelectWard]);
 
-  // Update point markers
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -158,16 +173,22 @@ export function AirSenseMap({
 
     if (layers.stations) {
       stations.forEach((st) => {
+        const aqiStyle = getCpcbAqiStyle(st.aqi);
         const el = document.createElement("div");
         el.className =
-          "flex items-center justify-center rounded-full border-2 border-white shadow font-bold text-[10px] text-slate-900 cursor-pointer";
-        el.style.width = "28px";
-        el.style.height = "28px";
-        el.style.backgroundColor = st.aqi_color;
+          "flex items-center justify-center rounded border border-white/90 shadow-sm font-mono tabular-nums font-semibold text-[11px] cursor-pointer";
+        el.style.width = "30px";
+        el.style.height = "22px";
+        el.style.backgroundColor = aqiStyle.hex;
+        el.style.color = aqiStyle.textHex;
         el.innerText = String(st.aqi);
         const marker = new maplibregl.Marker({ element: el })
           .setLngLat([st.lng, st.lat])
-          .setPopup(new maplibregl.Popup().setHTML(`<strong>${st.name}</strong><br/>AQI: ${st.aqi}`))
+          .setPopup(
+            new maplibregl.Popup().setHTML(
+              `<strong>${st.name}</strong><br/>AQI ${st.aqi} (${aqiStyle.label})`
+            )
+          )
           .addTo(map);
         markersRef.current.push(marker);
       });
@@ -176,13 +197,13 @@ export function AirSenseMap({
     if (layers.sources) {
       sources.forEach((s) => {
         const el = document.createElement("div");
-        el.className = "w-3.5 h-3.5 rounded-sm border border-white shadow cursor-pointer";
-        el.style.backgroundColor = s.compliance_status === "violation" ? "#dc2626" : "#f59e0b";
+        el.className = "w-3 h-3 rounded-sm border border-white cursor-pointer";
+        el.style.backgroundColor = s.compliance_status === "violation" ? "#B83A2D" : "#4A5568";
         const marker = new maplibregl.Marker({ element: el })
           .setLngLat([s.lng, s.lat])
           .setPopup(
             new maplibregl.Popup().setHTML(
-              `<strong>${s.name}</strong><br/>Type: ${s.category}<br/>Status: ${s.compliance_status}`
+              `<strong>${s.name}</strong><br/>${s.category.replace("_", " ")} · ${s.compliance_status}`
             )
           )
           .addTo(map);
@@ -193,10 +214,11 @@ export function AirSenseMap({
     if (layers.thermal) {
       thermal.forEach((t) => {
         const el = document.createElement("div");
-        el.className = "w-3 h-3 rounded-full bg-rose-600 ring-4 ring-rose-400/40 cursor-pointer";
+        el.className = "w-2.5 h-2.5 rounded-full border border-white cursor-pointer";
+        el.style.backgroundColor = "#B83A2D";
         const marker = new maplibregl.Marker({ element: el })
           .setLngLat([t.lng, t.lat])
-          .setPopup(new maplibregl.Popup().setHTML(`<strong>Thermal Anomaly</strong><br/>FRP: ${t.frp_mw} MW`))
+          .setPopup(new maplibregl.Popup().setHTML(`<strong>Thermal anomaly</strong><br/>FRP: ${t.frp_mw} MW`))
           .addTo(map);
         markersRef.current.push(marker);
       });
@@ -205,15 +227,16 @@ export function AirSenseMap({
     if (layers.vulnerable) {
       vulnerable.forEach((v) => {
         const el = document.createElement("div");
-        el.className = "w-3 h-3 rounded-full bg-indigo-600 border border-white cursor-pointer";
+        el.className = "w-2.5 h-2.5 rounded-full border border-white cursor-pointer";
+        el.style.backgroundColor = "#0F5C6E";
         const marker = new maplibregl.Marker({ element: el })
           .setLngLat([v.lng, v.lat])
-          .setPopup(new maplibregl.Popup().setHTML(`<strong>${v.name}</strong><br/>Type: ${v.site_type}`))
+          .setPopup(new maplibregl.Popup().setHTML(`<strong>${v.name}</strong><br/>${v.site_type}`))
           .addTo(map);
         markersRef.current.push(marker);
       });
     }
   }, [stations, sources, thermal, vulnerable, layers]);
 
-  return <div ref={containerRef} className="w-full h-full min-h-[480px] rounded-xl overflow-hidden" />;
+  return <div ref={containerRef} className="w-full h-full min-h-[500px] overflow-hidden" />;
 }
